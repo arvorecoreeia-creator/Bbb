@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Jogo da Matemática</title>
+
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{
+margin:0;height:100vh;
+display:flex;justify-content:center;align-items:center;
+background:linear-gradient(135deg,#1e3c72,#2a5298);color:white;
+}
+.card{
+background:#111;padding:25px;border-radius:15px;
+width:340px;text-align:center;
+box-shadow:0 0 25px rgba(0,0,0,0.6);
+}
+input,select,button{
+width:100%;padding:10px;margin-top:10px;
+border:none;border-radius:8px;font-size:16px;
+}
+button{background:#00ffcc;font-weight:bold;cursor:pointer}
+button:hover{background:#00ccaa}
+.hidden{display:none}
+.top{background:#222;margin-top:10px;padding:10px;border-radius:8px}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="card" id="login">
+<h2>🔐 Login</h2>
+<input id="loginName" placeholder="Nome">
+<input id="loginPass" type="password" placeholder="Senha">
+<button onclick="login()">Entrar</button>
+<button onclick="showRegister()">➕ Criar conta</button>
+</div>
+
+<!-- REGISTRO -->
+<div class="card hidden" id="register">
+<h2>📝 Criar Conta</h2>
+<input id="regName" placeholder="Nome">
+<input id="regPass" type="password" placeholder="Senha">
+<button onclick="register()">Criar conta</button>
+<button onclick="showLogin()">⬅ Voltar</button>
+</div>
+
+<!-- MENU -->
+<div class="card hidden" id="menu">
+<h2>🎮 Jogo da Matemática</h2>
+<p id="welcome"></p>
+
+<select id="mode">
+<option value="easy">Fácil (5 contas)</option>
+<option value="medium">Médio (7 contas)</option>
+<option value="hard">Difícil (10 contas)</option>
+<option value="impossible">Impossível (12 contas)</option>
+<option value="extreme">Extremo 🔥 (15 contas)</option>
+</select>
+
+<button onclick="startGame()">▶ Jogar</button>
+<button onclick="openTop()">🏆 Ver TOP Global</button>
+<button onclick="logout()">🚪 Sair</button>
+</div>
+
+<!-- JOGO -->
+<div class="card hidden" id="game">
+<h3 id="question"></h3>
+<p>Conta: <span id="progress">1</span></p>
+<input id="answer" placeholder="Resposta">
+<button onclick="check()">Responder</button>
+<button onclick="exitGame()">⬅ Voltar</button>
+<p>Pontos: <span id="points">0</span></p>
+</div>
+
+<!-- TOP -->
+<div class="card hidden" id="top">
+<h2>🏆 TOP GLOBAL</h2>
+<div id="topList"></div>
+<button onclick="backMenu()">⬅ Voltar</button>
+</div>
+
+<script>
+let user=null;
+let points=0;
+let result=0;
+let maxQuestions=0;
+let currentQuestion=0;
+
+/* TELAS */
+function show(id){
+document.querySelectorAll(".card").forEach(c=>c.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+}
+
+/* USUÁRIOS */
+function getUsers(){
+return JSON.parse(localStorage.getItem("users")||"{}");
+}
+function saveUsers(u){
+localStorage.setItem("users",JSON.stringify(u));
+}
+
+/* REGISTRO */
+function register(){
+let n=regName.value.trim();
+let p=regPass.value.trim();
+if(n.length<3||p.length<3)return alert("Mínimo 3 caracteres!");
+
+let users=getUsers();
+if(users[n])return alert("Conta já existe!");
+
+users[n]={password:p,best:0};
+saveUsers(users);
+alert("Conta criada com sucesso!");
+showLogin();
+}
+
+function showRegister(){show("register")}
+function showLogin(){show("login")}
+
+/* LOGIN */
+function login(){
+let n=loginName.value.trim();
+let p=loginPass.value.trim();
+let users=getUsers();
+
+if(!users[n]||users[n].password!==p)
+return alert("Nome ou senha incorretos!");
+
+user=n;
+localStorage.setItem("loggedUser",n);
+welcome.innerText=`Bem-vindo, ${user}!`;
+show("menu");
+}
+
+/* AUTO LOGIN */
+window.onload=function(){
+let u=localStorage.getItem("loggedUser");
+let users=getUsers();
+if(u&&users[u]){
+user=u;
+welcome.innerText=`Bem-vindo, ${user}!`;
+show("menu");
+}else{
+show("login");
+}
+}
+
+/* LOGOUT */
+function logout(){
+localStorage.removeItem("loggedUser");
+show("login");
+}
+
+/* JOGO */
+function startGame(){
+points=0;
+currentQuestion=0;
+
+let m=mode.value;
+if(m=="easy")maxQuestions=5;
+if(m=="medium")maxQuestions=7;
+if(m=="hard")maxQuestions=10;
+if(m=="impossible")maxQuestions=12;
+if(m=="extreme")maxQuestions=15;
+
+document.getElementById("points").innerText=points;
+document.getElementById("progress").innerText=`1 / ${maxQuestions}`;
+answer.value="";
+show("game");
+newQuestion();
+}
+
+function newQuestion(){
+let m=mode.value,max=10,ops=["+"];
+if(m=="medium"){max=20;ops=["+","-"]}
+if(m=="hard"){max=50;ops=["+","-","*"]}
+if(m=="impossible"){max=100;ops=["+","-","*"]}
+if(m=="extreme"){max=500;ops=["+","-","*","/"]}
+
+let a=Math.floor(Math.random()*max)+1;
+let b=Math.floor(Math.random()*max)+1;
+let op=ops[Math.floor(Math.random()*ops.length)];
+
+if(op=="+")result=a+b;
+if(op=="-")result=a-b;
+if(op=="*")result=a*b;
+if(op=="/"){a=a*b;result=a/b}
+
+question.innerText=`${a} ${op} ${b} = ?`;
+}
+
+function check(){
+if(answer.value==="")return;
+
+if(Number(answer.value)===result){
+points+=10;
+currentQuestion++;
+document.getElementById("points").innerText=points;
+document.getElementById("progress").innerText=`${currentQuestion+1} / ${maxQuestions}`;
+answer.value="";
+
+if(currentQuestion>=maxQuestions){
+saveScore();
+alert("🎉 Fim de jogo! Pontos: "+points);
+show("menu");
+}else{
+newQuestion();
+}
+
+}else{
+saveScore();
+alert("❌ Errou! Fim de jogo");
+show("menu");
+}
+}
+
+function exitGame(){
+saveScore();
+show("menu");
+}
+
+/* SALVAR SCORE */
+function saveScore(){
+if(points<=0||!user)return;
+let users=getUsers();
+if(points>users[user].best){
+users[user].best=points;
+saveUsers(users);
+}
+}
+
+/* TOP */
+function openTop(){
+let users=getUsers();
+let arr=Object.keys(users)
+.map(n=>({name:n,score:users[n].best}))
+.filter(p=>p.score>0)
+.sort((a,b)=>b.score-a.score)
+.slice(0,3);
+
+topList.innerHTML=arr.length
+?arr.map((p,i)=>`<div class="top">${i+1}º - ${p.name}: ${p.score} pts</div>`).join("")
+:"Nenhum jogador ainda";
+show("top");
+}
+
+function backMenu(){show("menu")}
+</script>
+
+</body>
+</html>
